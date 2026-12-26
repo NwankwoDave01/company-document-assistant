@@ -1,0 +1,9 @@
+{
+  "name": "document-assistant-test",
+  "main": "dev.ts",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "../public" },
+  "durable_objects": { "bindings": [{ "name": "STORE", "class_name": "Store" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Store"] }],
+  "vars": { "COMPANY": "Harbourline Logistics", "MODEL": "test", "SEARCH_MODEL": "test", "ANSWERS_PER_DAY": "150", "QUESTIONS_PER_VISITOR": "12", "OWNER_KEY": "test-key" }
+}

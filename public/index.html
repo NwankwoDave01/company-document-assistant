@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231b2a80'/><rect x='6' y='13' width='20' height='7' fill='%23e6fb52'/></svg>">
+<title>Company document assistant: live demo</title>
+<meta name="description" content="Ask a question about a company's documents and see the exact sentence that proves the answer.">
+<style>
+@font-face { font-family: Schibsted; src: url(/schibsted.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: Newsreader; src: url(/newsreader.woff2) format("woff2"); font-weight: 200 800; font-display: swap; }
+:root { --page: #f3c6d0; --deep: #ebacba; --ink: #1b2a80; --soft: #3b478f; --paper: #fff; --mark: #e6fb52; --rule: #c9cee8; }
+* { box-sizing: border-box; margin: 0; }
+html { height: 100%; }
+[hidden] { display: none !important; }
+body { background: var(--page); color: var(--ink); font: 1.0625rem/1.5 Schibsted, system-ui, sans-serif; min-height: 100%; }
+button, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.wrap { max-width: 84rem; margin: auto; padding: 1.75rem clamp(1rem, 3vw, 2.5rem) 2rem; }
+header { display: grid; gap: .6rem 3rem; padding-bottom: 1.75rem; }
+h1 { font-size: clamp(2rem, 3.6vw, 3.1rem); font-weight: 800; letter-spacing: -.035em; line-height: 1; text-wrap: balance; }
+header p { max-width: 36rem; color: var(--soft); text-wrap: pretty; }
+main { display: grid; gap: 2rem; }
+
+/* Chat */
+.chat { display: flex; flex-direction: column; min-width: 0; }
+.log { display: flex; flex-direction: column; gap: 1rem; }
+.q { align-self: flex-end; max-width: 88%; background: var(--ink); color: #fff; padding: .7rem 1rem; border-radius: 1.1rem 1.1rem .2rem 1.1rem; overflow-wrap: anywhere; }
+.a { align-self: flex-start; max-width: 94%; }
+.a > p { font-size: 1.2rem; line-height: 1.42; font-weight: 500; text-wrap: pretty; overflow-wrap: anywhere; }
+.a.quiet > p { font-size: 1.0625rem; font-weight: 400; }
+.proofs { list-style: none; padding: .7rem 0 0; display: grid; gap: .5rem; }
+.proof { width: 100%; text-align: left; border: 0; background: var(--deep); border-radius: .5rem; padding: .65rem .85rem .7rem; display: grid; gap: .15rem; }
+.proof:hover { background: #e59bac; }
+.proof b { font-weight: 700; font-size: .95rem; }
+.proof span { font: 1.05rem/1.4 Newsreader, Georgia, serif; }
+.proof[aria-current=true] { background: var(--mark); }
+.wait { color: var(--soft); }
+.starters { display: flex; flex-wrap: wrap; gap: .5rem; padding-top: 1.1rem; }
+.starters button { border: 1.5px solid var(--ink); background: none; border-radius: .5rem; padding: .5rem .8rem; min-height: 2.75rem; text-align: left; }
+.starters button:hover { background: var(--deep); }
+form { display: flex; gap: .5rem; margin-top: 1.25rem; flex: none; background: var(--paper); border-radius: .75rem; padding: .5rem; }
+textarea { flex: 1; min-width: 0; height: 3rem; resize: none; border: 0; background: none; padding: .75rem .7rem; color: var(--ink); caret-color: var(--ink); outline: none; }
+form:focus-within { outline: 3px solid var(--ink); outline-offset: 2px; }
+textarea::placeholder { color: var(--soft); opacity: 1; }
+form button { border: 0; border-radius: .45rem; background: var(--ink); color: #fff; font-weight: 700; padding: 0 1.3rem; min-height: 3rem; }
+form button:disabled { opacity: .55; cursor: progress; }
+
+/* Documents */
+.docs { min-width: 0; }
+.tabs { display: flex; flex-wrap: wrap; gap: .3rem; padding-left: .75rem; }
+.tabs button { border: 0; background: var(--deep); border-radius: .5rem .5rem 0 0; padding: .35rem .7rem; min-height: 2.5rem; font-size: .95rem; }
+.tabs button:hover { background: #e59bac; }
+.tabs button[aria-pressed=true] { background: var(--paper); font-weight: 700; }
+.sheet { background: var(--paper); border-radius: .5rem; padding: clamp(1.25rem, 3vw, 2.5rem) clamp(1.1rem, 3.4vw, 3rem); font: 1.16rem/1.55 Newsreader, Georgia, serif; overflow-wrap: anywhere; position: relative; }
+.sheet h2 { font: 800 1.75rem/1.1 Schibsted, system-ui, sans-serif; letter-spacing: -.025em; }
+.sheet .date { font: 1rem/1.5 Schibsted, system-ui, sans-serif; color: var(--soft); padding: .3rem 0 .6rem; }
+.sheet section { padding-top: 1.15rem; }
+.sheet h3 { font: 700 1.05rem/1.3 Schibsted, system-ui, sans-serif; padding-bottom: .2rem; }
+.sheet p { max-width: 62ch; }
+mark { color: inherit; background: linear-gradient(var(--mark), var(--mark)) no-repeat 0 60% / 100% 86%; padding: .05em .1em; margin: 0 -.1em; -webkit-box-decoration-break: clone; box-decoration-break: clone; animation: swipe .55s ease-out; }
+@keyframes swipe { from { background-size: 0 86%; } }
+.close { display: none; }
+
+footer { padding-top: 2.5rem; color: var(--soft); display: grid; gap: .4rem; }
+footer p { max-width: 60rem; }
+#score { color: var(--ink); font-weight: 600; }
+.hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@media (min-width: 980px) {
+  header { grid-template-columns: 1.7fr 1fr; align-items: end; padding-bottom: 1.5rem; }
+  main { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 2.5rem; align-items: start; }
+  .chat { justify-content: flex-start; height: clamp(32rem, calc(100vh - 14.5rem), 46rem); }
+  .log { flex: 0 1 auto; overflow-y: auto; min-height: 0; padding: 4px .4rem 4px 4px; scrollbar-width: thin; scrollbar-color: var(--soft) transparent; }
+  .docs { display: flex; flex-direction: column; height: clamp(32rem, calc(100vh - 14.5rem), 46rem); }
+  .sheet { flex: 1; overflow-y: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }
+}
+@media (max-width: 979px) {
+  .tabs { flex-wrap: nowrap; overflow-x: auto; padding: 3px 1rem 0 .75rem; scrollbar-width: none; }
+  .tabs button { flex: none; min-height: 2.75rem; }
+  .docs.over { position: fixed; inset: 0; z-index: 5; background: var(--page); padding: .75rem .75rem 0; display: flex; flex-direction: column; }
+  .docs.over .tabs { display: none; }
+  .docs.over .sheet { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 5rem; }
+  .docs.over .close { display: block; align-self: flex-start; border: 0; background: var(--ink); color: #fff; font-weight: 700; border-radius: .5rem; padding: 0 1.1rem; min-height: 2.9rem; margin-bottom: .6rem; }
+}
+@media (prefers-reduced-motion: reduce) { mark { animation: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Ask the company files. See the sentence that proves it.</h1>
+    <p>This assistant answers staff questions from <span id="company">the company</span>'s own documents. Every answer shows where it came from. If the documents do not say, it tells you so.</p>
+  </header>
+  <main>
+    <section class="chat" aria-labelledby="chat-title">
+      <h2 id="chat-title" class="hide">Questions and answers</h2>
+      <div class="log" id="log" role="log" aria-live="polite"></div>
+      <div class="starters" id="starters"></div>
+      <form id="form">
+        <textarea id="text" maxlength="300" aria-label="Your question" placeholder="Ask a question"></textarea>
+        <button id="send">Ask</button>
+      </form>
+    </section>
+    <section class="docs" id="docs" aria-labelledby="docs-title">
+      <h2 id="docs-title" class="hide">Documents</h2>
+      <button type="button" class="close" id="close">Back to the answer</button>
+      <div class="tabs" id="tabs" role="group" aria-label="Choose a document"></div>
+      <article class="sheet" id="sheet" tabindex="-1"></article>
+    </section>
+  </main>
+  <footer>
+    <p id="score" hidden></p>
+    <p>This is a demo. The company and its documents are made up. Questions it cannot answer are saved so the owner can see what is missing, so please do not type private details.</p>
+  </footer>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const small = matchMedia("(max-width: 979px)"), still = matchMedia("(prefers-reduced-motion: reduce)");
+const starters = ["What is the hotel limit for a trip to Abuja?", "My work phone was stolen. What do I do?", "Can I carry leave over to next year?", "Is there a gym for staff?"];
+let docs = [], shown = null, history = [], busy = false, opener = null;
+
+/** Shows a document. With a source, it marks the sentence and scrolls to it. */
+const open = (id, source) => {
+  const d = docs.find((x) => x.id === id); if (!d) return;
+  shown = id;
+  for (const b of $("tabs").children) b.setAttribute("aria-pressed", b.dataset.id === id);
+  const parts = d.sections.map((s, i) => {
+    const box = el("section"), p = el("p"), at = source?.section === i && source.quote ? s.text.replace(/\s+/g, " ").indexOf(source.quote) : -1;
+    box.append(el("h3", "", s.heading), p);
+    const flat = s.text.replace(/\s+/g, " ");
+    if (at < 0) p.textContent = flat;
+    else p.append(flat.slice(0, at), el("mark", "", source.quote), flat.slice(at + source.quote.length));
+    return box;
+  });
+  $("sheet").replaceChildren(el("h2", "", d.title), el("p", "date", "Updated " + d.updated), ...parts);
+  const target = source && ($("sheet").querySelector("mark") ?? parts[source.section]);
+  if (!target) return void ($("sheet").scrollTop = 0);
+  const box = $("sheet"), top = target.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+  box.scrollTo({ top: Math.max(0, top - box.clientHeight / 3), behavior: still.matches ? "auto" : "smooth" });
+};
+
+const show = (source, button) => {
+  for (const b of document.querySelectorAll(".proof")) b.removeAttribute("aria-current");
+  button?.setAttribute("aria-current", "true");
+  if (small.matches) { $("docs").classList.add("over"); document.body.style.overflow = "hidden"; opener = button; $("close").focus(); }
+  open(source.doc, source);
+};
+const back = () => { $("docs").classList.remove("over"); document.body.style.overflow = ""; opener?.focus(); };
+$("close").onclick = back;
+addEventListener("keydown", (e) => { if (e.key === "Escape" && $("docs").classList.contains("over")) back(); });
+small.addEventListener("change", back);
+
+const down = (node) => { if (small.matches) node.scrollIntoView({ block: "nearest", behavior: still.matches ? "auto" : "smooth" }); else $("log").scrollTop = $("log").scrollHeight; };
+const say = (cls, text) => { const m = el("div", cls); if (cls === "q") m.textContent = text; else if (text) m.append(el("p", "", text)); $("log").append(m); down(m); return m; };
+const sources = (list) => {
+  const ul = el("ul", "proofs");
+  for (const s of list) { const li = el("li"), b = el("button", "proof"); b.type = "button"; b.append(el("b", "", `${s.title}: ${s.heading}`)); if (s.quote) b.append(el("span", "", s.quote)); b.onclick = () => show(s, b); li.append(b); ul.append(li); }
+  return ul;
+};
+
+const ask = async (question) => {
+  if (busy) return; busy = true; $("send").disabled = true; $("starters").hidden = true;
+  say("q", question);
+  const wait = say("a quiet wait", "Reading the documents");
+  try {
+    const res = await fetch("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question, history }) });
+    const r = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(r.error || "Something went wrong. Please try again.");
+    wait.remove();
+    if (r.found) {
+      const m = say("a", r.text), ul = sources(r.sources); m.append(ul); down(m);
+      history = [...history, { question, answer: r.text }].slice(-2);
+      if (!small.matches) show(r.sources[0], ul.querySelector("button"));
+    } else {
+      const m = say("a quiet", "The documents do not answer that. I have saved the question for the owner." + (r.closest?.length ? " These sections came closest:" : ""));
+      if (r.closest?.length) m.append(sources(r.closest)); down(m);
+    }
+  } catch (e) { wait.remove(); say("a quiet", e.message); if (!$("text").value) $("text").value = question; }
+  busy = false; $("send").disabled = false;
+};
+$("form").onsubmit = (e) => { e.preventDefault(); const q = $("text").value.trim(); if (q.length < 3 || busy) return; $("text").value = ""; ask(q); };
+$("text").onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("form").requestSubmit(); } };
+
+(async () => {
+  say("a", "What do you want to know? Try one of these, or type your own question.");
+  $("starters").append(...starters.map((s) => { const b = el("button", "", s); b.type = "button"; b.onclick = () => ask(s); return b; }));
+  try {
+    const d = await (await fetch("/api/documents")).json();
+    docs = d.documents; $("company").textContent = d.company;
+    $("tabs").append(...docs.map((x) => { const b = el("button", "", x.title); b.type = "button"; b.dataset.id = x.id; b.onclick = () => { for (const p of document.querySelectorAll(".proof")) p.removeAttribute("aria-current"); open(x.id); }; return b; }));
+    open(docs[0].id);
+    if (d.score) { $("score").textContent = `Tested on ${d.score.total} questions on ${new Date(d.score.day).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}: ${d.score.passed} passed.`; $("score").hidden = false; }
+  } catch { $("sheet").textContent = "The documents did not load. Reload the page to try again."; }
+})();
+</script>
+</body>
+</html>

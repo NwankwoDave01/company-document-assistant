@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "company-document-assistant",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  // Turns the files in /docs into src/documents.ts before every deploy.
+  "build": { "command": "node scripts/build-docs.mjs", "watch_dir": "docs" },
+  "assets": { "directory": "./public" },
+  "observability": { "enabled": true },
+  "ai": { "binding": "AI" },
+  // A small built-in database. Cloudflare creates it on the first deploy, so there is nothing to set up.
+  "durable_objects": { "bindings": [{ "name": "STORE", "class_name": "Store" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Store"] }],
+  "vars": {
+    "COMPANY": "Harbourline Logistics",
+    "MODEL": "@cf/zai-org/glm-4.7-flash",
+    "SEARCH_MODEL": "@cf/baai/bge-m3",
+    // Limits that keep the demo inside the free daily AI allowance.
+    "ANSWERS_PER_DAY": "150",
+    "QUESTIONS_PER_VISITOR": "20"
+  }
+}
