@@ -5,6 +5,8 @@
   "compatibility_date": "2026-11-01",
   // Turns the files in /docs into src/documents.ts before every deploy.
   "build": { "command": "node scripts/build-docs.mjs", "watch_dir": "docs" },
+  // Gives the app its free address: company-document-assistant.YOUR-ACCOUNT.workers.dev
+  "workers_dev": true,
   "assets": { "directory": "./public" },
   "observability": { "enabled": true },
   "ai": { "binding": "AI" },
