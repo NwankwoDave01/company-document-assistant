@@ -18,7 +18,7 @@ Answers staff questions from a company's own documents, and shows the exact sent
 - **The newest rule wins.** Sections carry their document's date, so an update replaces an older policy.
 - **Gaps are saved.** `/owner` lists what people asked that the documents do not cover.
 
-These checks prove where an answer came from. They cannot prove that the AI read the sentence correctly, which is what the test below is for.
+The free AI model is small, and it can still misread a rule that has several cases in one sentence. These checks prove where an answer came from. They cannot prove that the AI read the sentence correctly, which is what the test below is for.
 
 ## The test
 
