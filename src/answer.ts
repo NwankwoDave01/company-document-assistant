@@ -13,7 +13,7 @@ Reply with one JSON object and nothing else:
 
 Rules:
 - Use only facts stated in the passages. Never use general knowledge, never guess, and never do sums.
-- "answer" is one to three short sentences in plain words. Speak to the person as "you". Include every condition or exception that changes the answer for them, and any phone number, deadline or name they need to act on it.
+- "answer" is one to three short sentences in plain words. Speak to the person as "you". Use the rule for this person's own case, such as their job, their relative or the place. Include every condition or exception that changes the answer for them, and any phone number, deadline or name they need to act on it.
 - "quote" is copied exactly from that passage, word for word: one or two full sentences that prove the answer. Give one source for each fact, three at most.
 - If two passages disagree, use the one updated last, and say that it replaced the older rule.
 - People ask in everyday words, or in Nigerian Pidgin. Match the meaning, not the exact words: "kids" are children, and a rule for "staff" or "drivers" covers a person in that group.
@@ -83,6 +83,7 @@ export const check = (raw: string, question: string, found: Passage[]): Answer |
   if (!r.found) return { found: false, text: "", sources: [] };
   const text = typeof r.answer === "string" ? r.answer.trim() : "";
   if (!text) return 'The "answer" was empty.';
+  if (/\b(do(es)? not|don't|doesn't|no) (mention|cover|say|state|specify)\b|\bnot (mentioned|covered|stated|specified)\b/i.test(text)) return 'If the passages do not mention what was asked, "found" is false. Do not answer from a passage about something else.';
   const sources: Source[] = [];
   for (const s of (Array.isArray(r.sources) ? r.sources : []).slice(0, 4)) {
     if (typeof s?.quote !== "string") continue;
@@ -102,6 +103,27 @@ export const check = (raw: string, question: string, found: Passage[]): Answer |
   return { found: true, text, sources };
 };
 
+const judgePrompt = `You check answers that were written from a company's documents. You get a question, an answer, and the sentences it is based on.
+
+An answer fails if any of these is true:
+- The sentences are about something else than the question, so they do not answer it.
+- It uses the rule for another case. Check who or what the question is about against each case the sentences list.
+- It says something the sentences do not say.
+- The question assumes a wrong fact, and the answer does not correct it.
+
+Leaving out extra detail is fine. In one or two short sentences, compare the question with the exact words of the sentences. Then write PASS or FAIL as the last word.`;
+
+/** A second opinion: does the quoted section really prove this answer to this question? Returns the reason if it does not. */
+const judge = async (ask: AskModel, question: string, a: Answer, found: Passage[]): Promise<string | null> => {
+  const proof = a.sources.map((s) => `${s.title}, ${s.heading}: ${found.find((p) => p.doc === s.doc && p.section === s.section)!.text}`).join("\n");
+  try {
+    const said = (await ask(judgePrompt, [{ role: "user", content: `Question: ${question}\n\nAnswer: ${a.text}\n\nSentences:\n${proof}` }], false)).replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+    return /\bFAIL\b\W*$/.test(said) ? said.replace(/\W*\bFAIL\b\W*$/, "").trim().slice(0, 400) || "The quote does not prove the answer" : null;
+  } catch {
+    return null; // the answer already passed the checks above
+  }
+};
+
 /**
  * Asks the AI and checks the reply. If the reply fails, or says there is no answer, the AI looks a second time with more thought.
  * `notes` says what went wrong on the way, for the owner's test.
@@ -114,8 +136,15 @@ export const answer = async (ask: AskModel, company: string, question: string, h
     { role: "user", content: userMessage(question, found) },
   ];
   const system = systemPrompt(company);
+  /** All the checks: first the ones in code, then the second opinion. */
+  const test = async (raw: string) => {
+    const a = check(raw, question, found);
+    if (typeof a === "string" || !a.found) return a;
+    const wrong = await judge(ask, question, a, found);
+    return wrong ? `Your answer was not proved by the passage you quoted. ${wrong}.`.replace(/\.\.$/, ".") : a;
+  };
   const first = await ask(system, messages, false);
-  const one = check(first, question, found);
+  const one = await test(first);
   if (typeof one !== "string" && one.found) return one;
   const problem = typeof one === "string" ? one : "You said the passages do not answer this.";
   notes.push(`First try: ${problem}`);
@@ -128,7 +157,7 @@ export const answer = async (ask: AskModel, company: string, question: string, h
     notes.push("Second try: the AI did not reply.");
     return none;
   }
-  const two = check(second, question, found);
+  const two = await test(second);
   if (typeof two !== "string") { if (!two.found) notes.push("Second try: still no answer."); return two; }
   notes.push(`Second try: ${two}`);
   return none; // no proof, no answer

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { answer, check, figures, realQuotes } from "../src/answer.ts";
+import { type AskModel, answer, check, figures, realQuotes } from "../src/answer.ts";
 import { passages, search } from "../src/search.ts";
 import { mark, questions } from "../src/questions.ts";
 
@@ -7,6 +7,8 @@ const get = (heading: string) => passages.find((p) => p.heading === heading)!;
 const pay = get("Pay day"), leave = get("Annual leave");
 const reply = (text: string, quote: string, id = pay.id) => JSON.stringify({ found: true, answer: text, sources: [{ id, quote }] });
 const quote = "Salaries are paid on the 25th of each month.";
+/** Adds a second opinion to a scripted AI. */
+const judged = (ask: AskModel, verdict: () => string = () => "PASS"): AskModel => async (system, messages, careful) => (system.startsWith("You check") ? verdict() : ask(system, messages, careful));
 vi.spyOn(console, "warn").mockImplementation(() => {});
 
 describe("search", () => {
@@ -69,21 +71,31 @@ describe("proof", () => {
 describe("answering", () => {
   it("gives the AI one chance to fix a bad reply", async () => {
     const ask = vi.fn().mockResolvedValueOnce(reply("You are paid on the 28th.", quote)).mockResolvedValueOnce(reply("You are paid on the 25th.", quote));
-    expect(await answer(ask, "Test", "When is pay day?", [], [pay])).toMatchObject({ found: true, text: "You are paid on the 25th." });
+    expect(await answer(judged(ask), "Test", "When is pay day?", [], [pay])).toMatchObject({ found: true, text: "You are paid on the 25th." });
     expect(ask).toHaveBeenCalledTimes(2);
   });
   it("says it does not know rather than give an answer with no proof", async () => {
     const ask = vi.fn().mockResolvedValue(reply("You are paid on the 28th.", quote));
-    expect(await answer(ask, "Test", "When is pay day?", [], [pay])).toEqual({ found: false, text: "", sources: [] });
+    expect(await answer(judged(ask), "Test", "When is pay day?", [], [pay])).toEqual({ found: false, text: "", sources: [] });
     expect(ask).toHaveBeenCalledTimes(2);
   });
   it("looks again when the AI gives up on a question the documents do answer", async () => {
     const ask = vi.fn().mockResolvedValueOnce('{"found": false, "answer": "", "sources": []}').mockResolvedValueOnce(reply("You are paid on the 25th.", quote));
-    expect((await answer(ask, "Test", "When is pay day?", [], [pay])).found).toBe(true);
+    expect((await answer(judged(ask), "Test", "When is pay day?", [], [pay])).found).toBe(true);
+  });
+  it("tries again when the quote is real but does not prove the answer", async () => {
+    const ask = vi.fn().mockResolvedValue(reply("You are paid on the 25th.", quote));
+    const verdict = vi.fn().mockReturnValueOnce("The question is about something else. FAIL").mockReturnValueOnce("It matches. PASS");
+    expect((await answer(judged(ask, verdict), "Test", "When is pay day?", [], [pay])).found).toBe(true);
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect((await answer(judged(ask, () => "FAIL"), "Test", "When is pay day?", [], [pay])).found).toBe(false);
+  });
+  it("does not accept an answer that admits the documents do not mention it", () => {
+    expect(check(reply("No. The handbook does not mention pets.", quote), "Can I bring my dog?", [pay])).toMatch(/found/);
   });
   it("accepts that the documents do not cover a question", async () => {
     const ask = vi.fn().mockResolvedValue('{"found": false, "answer": "", "sources": []}');
-    expect((await answer(ask, "Test", "Is there a gym?", [], [pay])).found).toBe(false);
+    expect((await answer(judged(ask), "Test", "Is there a gym?", [], [pay])).found).toBe(false);
     expect(ask).toHaveBeenCalledTimes(2);
   });
 });
