@@ -6,6 +6,14 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231b2a80'/><rect x='6' y='13' width='20' height='7' fill='%23e6fb52'/></svg>">
 <title>Company document assistant: live demo</title>
 <meta name="description" content="Ask a question about a company's documents and see the exact sentence that proves the answer.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="AI Company Document Assistant">
+<meta property="og:description" content="Ask a question about a company's documents and see the exact sentence that proves the answer.">
+<meta property="og:image" content="https://cdn.jsdelivr.net/gh/NwankwoDave01/company-document-assistant@main/public/preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The assistant answers a question about hotel limits and highlights the sentence that proves it">
+<meta name="twitter:card" content="summary_large_image">
 <style>
 @font-face { font-family: Schibsted; src: url(/schibsted.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
 @font-face { font-family: Newsreader; src: url(/newsreader.woff2) format("woff2"); font-weight: 200 800; font-display: swap; }
@@ -117,6 +125,7 @@ footer p { max-width: 60rem; }
   </footer>
 </div>
 <script>
+const API = location.hostname.endsWith(".vercel.app") ? "https://company-document-assistant.ebukadave2009.workers.dev" : "";
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const small = matchMedia("(max-width: 979px)"), still = matchMedia("(prefers-reduced-motion: reduce)");
@@ -171,7 +180,7 @@ const ask = async (question) => {
   say("q", question);
   const wait = say("a quiet wait", "Reading the documents");
   try {
-    const res = await fetch("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question, history }) });
+    const res = await fetch(API + "/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question, history }) });
     const r = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(r.error || "Something went wrong. Please try again.");
     wait.remove();
@@ -194,7 +203,7 @@ $("text").onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComp
   say("a", "What do you want to know? Try one of these, or type your own question.");
   $("starters").append(...starters.map((s) => { const b = el("button", "", s); b.type = "button"; b.onclick = () => ask(s); return b; }));
   try {
-    const d = await (await fetch("/api/documents")).json();
+    const d = await (await fetch(API + "/api/documents")).json();
     docs = d.documents; $("company").textContent = d.company;
     $("tabs").append(...docs.map((x) => { const b = el("button", "", x.title); b.type = "button"; b.dataset.id = x.id; b.onclick = () => { for (const p of document.querySelectorAll(".proof")) p.removeAttribute("aria-current"); open(x.id); }; return b; }));
     open(docs[0].id);

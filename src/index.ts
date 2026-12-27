@@ -31,8 +31,25 @@ const answerTo = async (env: Env, question: string, history: Turn[], notes: stri
   return { found, result: await answer(model, env.COMPANY, question, history, found, notes) };
 };
 
+/** The page also runs on Vercel, which has no AI or database, so it calls this Worker from there. The daily limits still apply. */
+const fromVercel = (origin: string) => /^https:\/\/company-document-assistant(-[a-z0-9-]+)?\.vercel\.app$/.test(origin);
+const allowed = (request: Request) => {
+  const origin = request.headers.get("origin") ?? "";
+  return origin === new URL(request.url).origin || fromVercel(origin);
+};
+const share = (request: Request, response: Response) => {
+  const origin = request.headers.get("origin") ?? "";
+  response.headers.append("vary", "Origin");
+  if (fromVercel(origin)) {
+    response.headers.set("access-control-allow-origin", origin);
+    response.headers.set("access-control-allow-headers", "content-type");
+    response.headers.set("access-control-max-age", "86400");
+  }
+  return response;
+};
+
 const ask = async (request: Request, env: Env) => {
-  if (request.headers.get("origin") !== new URL(request.url).origin) return json({ error: "Not allowed." }, 403);
+  if (!allowed(request)) return json({ error: "Not allowed." }, 403);
   const body = await request.json<{ question?: unknown; history?: unknown }>().catch(() => null);
   const question = clean(body?.question, 300);
   if (question.length < 3) return json({ error: "Type a question first." }, 400);
@@ -118,13 +135,14 @@ export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
     try {
-      if (pathname === "/api/documents" && request.method === "GET") return json({ company: env.COMPANY, documents, score: await storeOf(env).score(questions.length) });
-      if (pathname === "/api/ask" && request.method === "POST") return await ask(request, env);
+      if (pathname.startsWith("/api/") && request.method === "OPTIONS") return share(request, new Response(null, { status: 204 }));
+      if (pathname === "/api/documents" && request.method === "GET") return share(request, json({ company: env.COMPANY, documents, score: await storeOf(env).score(questions.length) }));
+      if (pathname === "/api/ask" && request.method === "POST") return share(request, await ask(request, env));
       if (pathname === "/owner") return await owner(request, env);
       return new Response("Not found", { status: 404 });
     } catch (err) {
       console.error("[server]", err instanceof Error ? err.stack : err);
-      return json({ error: "The AI did not answer. Please try again in a minute." }, 502);
+      return share(request, json({ error: "The AI did not answer. Please try again in a minute." }, 502));
     }
   },
 } satisfies ExportedHandler<Env>;
