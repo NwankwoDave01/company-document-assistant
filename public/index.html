@@ -129,11 +129,15 @@ const open = (id, source) => {
   shown = id;
   for (const b of $("tabs").children) b.setAttribute("aria-pressed", b.dataset.id === id);
   const parts = d.sections.map((s, i) => {
-    const box = el("section"), p = el("p"), at = source?.section === i && source.quote ? s.text.replace(/\s+/g, " ").indexOf(source.quote) : -1;
+    const box = el("section"), p = el("p");
     box.append(el("h3", "", s.heading), p);
     const flat = s.text.replace(/\s+/g, " ");
-    if (at < 0) p.textContent = flat;
-    else p.append(flat.slice(0, at), el("mark", "", source.quote), flat.slice(at + source.quote.length));
+    let from = 0;
+    for (const quote of (source?.section === i && source.quotes) || []) {
+      const at = flat.indexOf(quote, from); if (at < 0) continue;
+      p.append(flat.slice(from, at), el("mark", "", quote)); from = at + quote.length;
+    }
+    p.append(flat.slice(from));
     return box;
   });
   $("sheet").replaceChildren(el("h2", "", d.title), el("p", "date", "Updated " + d.updated), ...parts);
@@ -158,7 +162,7 @@ const down = (node) => { if (small.matches) node.scrollIntoView({ block: "neares
 const say = (cls, text) => { const m = el("div", cls); if (cls === "q") m.textContent = text; else if (text) m.append(el("p", "", text)); $("log").append(m); down(m); return m; };
 const sources = (list) => {
   const ul = el("ul", "proofs");
-  for (const s of list) { const li = el("li"), b = el("button", "proof"); b.type = "button"; b.append(el("b", "", `${s.title}: ${s.heading}`)); if (s.quote) b.append(el("span", "", s.quote)); b.onclick = () => show(s, b); li.append(b); ul.append(li); }
+  for (const s of list) { const li = el("li"), b = el("button", "proof"); b.type = "button"; b.append(el("b", "", `${s.title}: ${s.heading}`)); if (s.quotes) b.append(el("span", "", s.quotes.join(" […] "))); b.onclick = () => show(s, b); li.append(b); ul.append(li); }
   return ul;
 };
 

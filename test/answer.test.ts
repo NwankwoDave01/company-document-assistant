@@ -5,7 +5,7 @@ import { mark, questions } from "../src/questions.ts";
 
 const get = (heading: string) => passages.find((p) => p.heading === heading)!;
 const pay = get("Pay day"), leave = get("Annual leave");
-const reply = (text: string, quote: string, id = pay.id) => JSON.stringify({ found: true, answer: text, sources: [{ id, quote }] });
+const reply = (text: string, quote: string, id = pay.id) => JSON.stringify({ found: true, answer: text, sources: [{ id, quotes: [quote] }] });
 const quote = "Salaries are paid on the 25th of each month.";
 vi.spyOn(console, "warn").mockImplementation(() => {});
 
@@ -30,7 +30,7 @@ describe("search", () => {
 
 describe("proof", () => {
   it("accepts an answer with a real quote", () => {
-    expect(check(reply("You are paid on the 25th.", quote), "When is pay day?", [pay])).toMatchObject({ found: true, sources: [{ doc: "staff-handbook", quote }] });
+    expect(check(reply("You are paid on the 25th.", quote), "When is pay day?", [pay])).toMatchObject({ found: true, sources: [{ doc: "staff-handbook", quotes: [quote] }] });
   });
   it("rejects a quote that is not in the documents", () => {
     expect(check(reply("You are paid on the 25th.", "Salaries are paid every Friday morning."), "When is pay day?", [pay])).toMatch(/copied exactly/);
@@ -45,11 +45,14 @@ describe("proof", () => {
     expect(check(reply("You are paid on the 25th.", quote, leave.id), "When is pay day?", [leave, pay])).toMatchObject({ sources: [{ heading: "Pay day" }] });
   });
   it("forgives different capitals, spaces and quote marks, and returns the document's own words", () => {
-    expect(realQuote("“salaries  are paid on the 25th of each month”", pay.text)).toBe(quote);
+    expect(realQuotes("“salaries  are paid on the 25th of each month”", pay.text)).toEqual([quote]);
   });
-  it("keeps only the real part of a quote that has a heading or a gap in it", () => {
-    expect(realQuote(`Pay day: ${quote}`, pay.text)).toBe(quote);
-    expect(realQuote(`${quote} ... You also get a bonus in December.`, pay.text)).toBe(quote);
+  it("keeps every real part of a quote, without the heading or invented words", () => {
+    const probation = get("Probation"), one = "New staff are on probation for three months.", three = "Probation can be extended once, by up to three more months.";
+    expect(realQuotes(`Pay day: ${quote}`, pay.text)).toEqual([quote]);
+    expect(realQuotes(`${quote} ... You also get a bonus in December.`, pay.text)).toEqual([quote]);
+    expect(realQuotes(`${one} ${three}`, probation.text)).toEqual([one, three]);
+    expect(realQuotes("You get a bonus in December. It is very large.", pay.text)).toEqual([]);
   });
   it("lets 14:00 be said as 2pm", () => {
     const hours = get("Working hours");

@@ -1,7 +1,7 @@
 import type { Passage } from "./search.ts";
 
 export type Turn = { question: string; answer: string };
-export type Source = { doc: string; title: string; section: number; heading: string; quote: string };
+export type Source = { doc: string; title: string; section: number; heading: string; quotes: string[] };
 export type Answer = { found: boolean; text: string; sources: Source[] };
 /** Sends a system message and a conversation to an AI model and returns its text. */
 export type AskModel = (system: string, messages: { role: "user" | "assistant"; content: string }[], careful: boolean) => Promise<string>;
@@ -27,24 +27,31 @@ const userMessage = (question: string, found: Passage[]) =>
 const plain = (s: string) => s.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ").trim();
 const trimmed = (s: string) => plain(s).replace(/^["'\s.…]+|["'\s.…]+$/g, "");
 
-/** The passage's own words for a quote, or null if the passage does not contain it. When only part of a quote is real, returns the longest real part. */
-export const realQuote = (quote: string, text: string): string | null => {
-  const whole = exact(quote, text);
-  if (whole) return whole;
-  // The AI may put the heading in front, or join two sentences that are apart in the document.
-  const parts = quote.split(/\.{3}|…|(?<=[.!?])\s+|:\s+/).map((q) => exact(q, text)).filter((q) => q !== null && q.split(" ").length >= 5) as string[];
-  return parts.sort((a, b) => b.length - a.length)[0] ?? null;
-};
-
-const exact = (quote: string, text: string) => {
-  const flat = text.replace(/\s+/g, " ");
+/** Where a quote is in a passage, ignoring capitals and quote marks. */
+const place = (quote: string, flat: string): [number, number] | null => {
   const wanted = trimmed(quote);
   if (wanted.length < 12) return null;
   const at = plain(flat).indexOf(wanted);
   if (at < 0) return null;
-  let end = at + wanted.length;
-  if (/[.!?]/.test(flat[end] ?? "")) end++;
-  return flat.slice(at, end);
+  const end = at + wanted.length;
+  return [at, /[.!?]/.test(flat[end] ?? "") ? end + 1 : end];
+};
+
+/**
+ * The parts of a quote that are really in the passage, in the passage's own words. Empty if none are.
+ * The AI may put the heading in front, or join two sentences that are apart in the document.
+ */
+export const realQuotes = (quote: string, text: string): string[] => {
+  const flat = text.replace(/\s+/g, " ");
+  const whole = place(quote, flat);
+  const parts = whole ? [whole] : quote.split(/\.{3}|…|(?<=[.!?])\s+|:\s+/).map((q) => place(q, flat)).filter((r) => r !== null);
+  const joined: [number, number][] = [];
+  for (const [from, to] of parts.sort((a, b) => a[0] - b[0])) {
+    const last = joined.at(-1);
+    if (last && from <= last[1] + 1) last[1] = Math.max(last[1], to);
+    else joined.push([from, to]);
+  }
+  return joined.map(([from, to]) => flat.slice(from, to));
 };
 
 const small = "zero one two three four five six seven eight nine ten eleven twelve".split(" ");
@@ -80,10 +87,12 @@ export const check = (raw: string, question: string, found: Passage[]): Answer |
   for (const s of (Array.isArray(r.sources) ? r.sources : []).slice(0, 4)) {
     if (typeof s?.quote !== "string") continue;
     // The AI sometimes gives the right words with the wrong number, so look in the other passages too.
-    const all = [...found.filter((p) => p.id === Number(s.id)), ...found];
-    const p = all.find((x) => realQuote(s.quote, x.text));
-    const quote = p && realQuote(s.quote, p.text);
-    if (p && quote && !sources.some((x) => x.quote === quote)) sources.push({ doc: p.doc, title: p.title, section: p.section, heading: p.heading, quote });
+    const all = [...found.filter((p) => p.id === Number(s.id)), ...found].map((p) => ({ p, quotes: realQuotes(s.quote, p.text) }));
+    const best = all.find((x) => x.quotes.length);
+    if (!best) continue;
+    const { p, quotes } = best, same = sources.find((x) => x.doc === p.doc && x.section === p.section);
+    if (same) same.quotes = realQuotes([...same.quotes, ...quotes].join(" ... "), p.text);
+    else sources.push({ doc: p.doc, title: p.title, section: p.section, heading: p.heading, quotes });
   }
   if (!sources.length) return "None of your quotes were copied exactly from the passages.";
   // A figure in the answer must be in a passage that was quoted, or in the question itself.
