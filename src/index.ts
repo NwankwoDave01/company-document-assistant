@@ -1,4 +1,4 @@
-import { askCloudflare, vectorsFor } from "./ai.ts";
+import { askCloudflare, hashOf, vectorsFor } from "./ai.ts";
 import { type AskModel, type Turn, answer } from "./answer.ts";
 import { documents } from "./documents.ts";
 import { mark, questions } from "./questions.ts";
@@ -56,14 +56,28 @@ const same = async (a: string, b: string) => {
 };
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+const signIn = (problem: string, status: number) => new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Owner sign-in</title>
+<style>body{font:18px/1.5 system-ui;max-width:26rem;margin:4rem auto;padding:0 1rem;color:#1b2a80}form{display:grid;gap:.7rem}input,button{font:inherit;padding:.7rem .9rem;border:2px solid #1b2a80;border-radius:.5rem}button{background:#1b2a80;color:#fff;font-weight:700;cursor:pointer}[role=alert]{color:#a3123a}</style>
+<h1>Owner sign-in</h1>${problem ? `<p role="alert">${esc(problem)}</p>` : ""}
+<form method="post" action="/owner"><label for="p">Password (your OWNER_KEY)</label><input id="p" name="password" type="password" autocomplete="current-password" required autofocus><button>Sign in</button></form></html>`,
+  { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+
 /** For the owner: questions the documents do not answer, and a button that runs the 50-question test. */
 const owner = async (request: Request, env: Env) => {
   if (!env.OWNER_KEY) return new Response("Add a secret called OWNER_KEY first.", { status: 503 });
-  let password = "";
-  try { password = atob((request.headers.get("authorization") ?? "").replace(/^Basic /, "")).split(":").slice(1).join(":"); } catch { /* wrong format */ }
-  if (!(await same(password, env.OWNER_KEY))) return new Response("Sign in", { status: 401, headers: { "www-authenticate": 'Basic realm="Owner"' } });
+  const url = new URL(request.url), pass = await hashOf(`owner|${env.OWNER_KEY}`);
+  const cookie = /(?:^|;\s*)owner=([a-f0-9]{64})(?:;|$)/.exec(request.headers.get("cookie") ?? "")?.[1] ?? "";
+  if (!(await same(cookie, pass))) {
+    if (request.method !== "POST" || url.searchParams.has("test")) return signIn("", request.method === "POST" ? 401 : 200);
+    if (request.headers.get("origin") !== url.origin) return signIn("Open this page directly and try again.", 403);
+    const visitor = `sign-in|${request.headers.get("cf-connecting-ip") ?? "local"}`;
+    if (await storeOf(env).take(new Date().toISOString().slice(0, 10), [[visitor, 20]])) return signIn("Too many tries today. Try again tomorrow.", 429);
+    const typed = (await request.formData().catch(() => null))?.get("password");
+    if (typeof typed !== "string" || !(await same(typed.trim(), env.OWNER_KEY.trim()))) return signIn("That password is not right. It is the value you saved as OWNER_KEY in Cloudflare.", 401);
+    return new Response(null, { status: 303, headers: { location: "/owner", "set-cookie": `owner=${pass}; Path=/owner; Max-Age=2592000; HttpOnly; Secure; SameSite=Strict` } });
+  }
   if (request.method === "POST") {
-    const url = new URL(request.url), n = Number(url.searchParams.get("test")), q = questions[n];
+    const n = Number(url.searchParams.get("test")), q = questions[n];
     if (request.headers.get("origin") !== url.origin || !q) return json({ error: "Not allowed." }, 403);
     const { result } = await answerTo(env, q[0], []);
     const m = mark(q, result);

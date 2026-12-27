@@ -25,7 +25,7 @@ const embed = async (ai: Ai, model: string, text: string[]): Promise<number[][]>
   return out.data;
 };
 
-const hashOf = async (text: string) =>
+export const hashOf = async (text: string) =>
   [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
 let saved: Float32Array[] | undefined;
