@@ -117,7 +117,7 @@ Leaving out extra detail is fine. Different words for the same thing are fine. A
 const judge = async (ask: AskModel, question: string, a: Answer, found: Passage[]): Promise<string | null> => {
   const proof = a.sources.map((s) => `${s.title}, ${s.heading}: ${found.find((p) => p.doc === s.doc && p.section === s.section)!.text}`).join("\n");
   try {
-    const said = (await ask(judgePrompt, [{ role: "user", content: `Question: ${question}\n\nAnswer: ${a.text}\n\nSentences:\n${proof}` }], false)).replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+    const said = (await ask(judgePrompt, [{ role: "user", content: `Question: ${question}\n\nAnswer: ${a.text}\n\nSentences:\n${proof}` }], true)).replace(/<think>[\s\S]*?<\/think>/g, "").trim();
     return /\bFAIL\b\W*$/.test(said) ? said.replace(/\W*\bFAIL\b\W*$/, "").trim().slice(0, 400) || "The quote does not prove the answer" : null;
   } catch {
     return null; // the answer already passed the checks above
