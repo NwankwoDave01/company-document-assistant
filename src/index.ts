@@ -32,7 +32,7 @@ const answerTo = async (env: Env, question: string, history: Turn[], notes: stri
 };
 
 /** The page also runs on Vercel, which has no AI or database, so it calls this Worker from there. The daily limits still apply. */
-const fromVercel = (origin: string) => /^https:\/\/company-document-assistant(-[a-z0-9-]+)?\.vercel\.app$/.test(origin);
+const fromVercel = (origin: string) => /^https:\/\/([a-z0-9-]+-)?company-document-assistant(-[a-z0-9-]+)?\.vercel\.app$/.test(origin);
 const allowed = (request: Request) => {
   const origin = request.headers.get("origin") ?? "";
   return origin === new URL(request.url).origin || fromVercel(origin);
