@@ -24,11 +24,11 @@ const searchFor = (question: string, history: Turn[]) => {
   return last && followsOn ? `${last.question} ${question}` : question;
 };
 
-const answerTo = async (env: Env, question: string, history: Turn[]) => {
+const answerTo = async (env: Env, question: string, history: Turn[], notes: string[] = []) => {
   const looked = searchFor(question, history);
   const found = search(looked, await vectorsFor(env.AI, env.SEARCH_MODEL, storeOf(env), looked));
   const model: AskModel = askCloudflare(env.AI, env.MODEL);
-  return { found, result: await answer(model, env.COMPANY, question, history, found) };
+  return { found, result: await answer(model, env.COMPANY, question, history, found, notes) };
 };
 
 const ask = async (request: Request, env: Env) => {
@@ -79,21 +79,22 @@ const owner = async (request: Request, env: Env) => {
   if (request.method === "POST") {
     const n = Number(url.searchParams.get("test")), q = questions[n];
     if (request.headers.get("origin") !== url.origin || !q) return json({ error: "Not allowed." }, 403);
-    const { result } = await answerTo(env, q[0], []);
+    const notes: string[] = [];
+    const { result, found } = await answerTo(env, q[0], [], notes);
     const m = mark(q, result);
     await storeOf(env).saveTest(n, new Date().toISOString().slice(0, 10), m.ok, m.answered);
-    return json({ question: q[0], ...m, said: result.text || "The documents do not answer that.", from: result.sources.map((s) => `${s.title}: ${s.heading}`) });
+    return json({ question: q[0], ...m, said: result.text || "The documents do not answer that.", from: result.sources.map((s) => `${s.title}: ${s.heading}`), notes: [...notes, ...(q[2] && !found.some((p) => `${p.doc}/${p.heading}` === q[2]) ? ["The search did not find the right section."] : [])] });
   }
   const gaps = await storeOf(env).gaps();
   return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>For the owner</title>
 <style>body{font:17px/1.5 system-ui;max-width:44rem;margin:2rem auto;padding:0 1rem}li{padding:.7rem 0;border-top:1px solid #ddd}ul{list-style:none;padding:0}button{font:inherit;padding:.6rem 1.1rem}</style>
 <h1>Questions your documents do not answer</h1><ul>${gaps.map((g) => `<li>${esc(g.question)}<br>Asked ${g.times === 1 ? "once" : `${g.times} times`}</li>`).join("") || "<li>None yet.</li>"}</ul>
 <h1>Test with ${questions.length} questions</h1><p>Asks every test question and marks the answers. It takes a few minutes and uses part of the free daily AI allowance. Keep this page open until it ends.</p>
-<button id="run">Run the test</button><p id="sum" role="status"></p><ul id="out"></ul>
+<button id="run">Run the test</button><p id="sum" role="status"></p><p id="fails" hidden><button id="copy">Copy the failures</button></p><ul id="out"></ul>
 <script>
 const $ = (id) => document.getElementById(id), total = ${questions.length};
 $("run").onclick = async () => {
-  $("run").disabled = true; $("out").replaceChildren(); let passed = 0;
+  $("run").disabled = true; $("out").replaceChildren(); $("fails").hidden = true; let passed = 0; const failed = [];
   for (let n = 0; n < total; n++) {
     let r, tries = 0;
     do { const res = await fetch("/owner?test=" + n, { method: "POST" }).catch(() => null); r = res && res.ok ? await res.json() : null; if (!r) await new Promise((d) => setTimeout(d, 4000)); } while (!r && ++tries < 3);
@@ -101,9 +102,12 @@ $("run").onclick = async () => {
     passed += r.ok; $("sum").textContent = passed + " of " + (n + 1) + " passed so far";
     const li = document.createElement("li"), b = document.createElement("b"); b.textContent = (r.ok ? "Pass: " : "Fail: ") + r.question;
     li.append(b, document.createElement("br"), r.said + (r.from.length ? " (" + r.from.join("; ") + ")" : "")); $("out").append(li);
+    if (!r.ok) { failed.push([r.question, r.said, r.from.join("; "), ...r.notes].filter(Boolean).join(" | ")); if (r.notes.length) li.append(document.createElement("br"), r.notes.join(" ")); }
     if (n === total - 1) $("sum").textContent = "Finished: " + passed + " of " + total + " passed. The result now shows on the demo page.";
   }
   $("run").disabled = false;
+  $("fails").hidden = !failed.length;
+  $("copy").onclick = async () => { await navigator.clipboard.writeText(failed.join("\\n")); $("copy").textContent = "Copied"; };
 };
 </script></html>`,
     { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });

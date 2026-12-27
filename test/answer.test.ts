@@ -47,6 +47,14 @@ describe("proof", () => {
   it("forgives different capitals, spaces and quote marks, and returns the document's own words", () => {
     expect(realQuote("“salaries  are paid on the 25th of each month”", pay.text)).toBe(quote);
   });
+  it("keeps only the real part of a quote that has a heading or a gap in it", () => {
+    expect(realQuote(`Pay day: ${quote}`, pay.text)).toBe(quote);
+    expect(realQuote(`${quote} ... You also get a bonus in December.`, pay.text)).toBe(quote);
+  });
+  it("lets 14:00 be said as 2pm", () => {
+    const hours = get("Working hours");
+    expect(check(reply("It starts at 2pm.", "Warehouse staff work in two shifts: 6:00 to 14:00 and 14:00 to 22:00.", hours.id), "When does it start?", [hours])).toMatchObject({ found: true });
+  });
   it("treats 5 and five, and 5000 and 5,000, as the same figure", () => {
     expect(figures("five days, ₦5,000 at 08:00")).toEqual(figures("5 days, 5000 at 8:00"));
   });
@@ -66,10 +74,14 @@ describe("answering", () => {
     expect(await answer(ask, "Test", "When is pay day?", [], [pay])).toEqual({ found: false, text: "", sources: [] });
     expect(ask).toHaveBeenCalledTimes(2);
   });
+  it("looks again when the AI gives up on a question the documents do answer", async () => {
+    const ask = vi.fn().mockResolvedValueOnce('{"found": false, "answer": "", "sources": []}').mockResolvedValueOnce(reply("You are paid on the 25th.", quote));
+    expect((await answer(ask, "Test", "When is pay day?", [], [pay])).found).toBe(true);
+  });
   it("accepts that the documents do not cover a question", async () => {
     const ask = vi.fn().mockResolvedValue('{"found": false, "answer": "", "sources": []}');
     expect((await answer(ask, "Test", "Is there a gym?", [], [pay])).found).toBe(false);
-    expect(ask).toHaveBeenCalledTimes(1);
+    expect(ask).toHaveBeenCalledTimes(2);
   });
 });
 

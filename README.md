@@ -13,7 +13,7 @@ Answers staff questions from a company's own documents, and shows the exact sent
 
 - **No quote, no answer.** A quote that is not in the documents, word for word, is thrown away.
 - **No invented figures.** Every number in an answer must be in the section it quotes, or in the question.
-- **One chance to fix it.** A reply that fails is sent back once with the reason. If it fails again, the person is told the documents do not answer the question.
+- **A second look.** If a reply fails these checks, or the AI says there is no answer, it is asked once more to read every passage again. If there is still no proof, the person is told the documents do not answer the question.
 - **The newest rule wins.** Sections carry their document's date, so an update replaces an older policy.
 - **Gaps are saved.** `/owner` lists what people asked that the documents do not cover.
 
