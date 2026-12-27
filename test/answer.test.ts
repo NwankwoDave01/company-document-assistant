@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { answer, check, figures, realQuote } from "../src/answer.ts";
+import { answer, check, figures, realQuotes } from "../src/answer.ts";
 import { passages, search } from "../src/search.ts";
 import { mark, questions } from "../src/questions.ts";
 
 const get = (heading: string) => passages.find((p) => p.heading === heading)!;
 const pay = get("Pay day"), leave = get("Annual leave");
-const reply = (text: string, quote: string, id = pay.id) => JSON.stringify({ found: true, answer: text, sources: [{ id, quotes: [quote] }] });
+const reply = (text: string, quote: string, id = pay.id) => JSON.stringify({ found: true, answer: text, sources: [{ id, quote }] });
 const quote = "Salaries are paid on the 25th of each month.";
 vi.spyOn(console, "warn").mockImplementation(() => {});
 
