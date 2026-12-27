@@ -41,7 +41,8 @@ main { display: grid; gap: 2rem; }
 .starters button { border: 1.5px solid var(--ink); background: none; border-radius: .5rem; padding: .5rem .8rem; min-height: 2.75rem; text-align: left; }
 .starters button:hover { background: var(--deep); }
 form { display: flex; gap: .5rem; margin-top: 1.25rem; flex: none; background: var(--paper); border-radius: .75rem; padding: .5rem; }
-textarea { flex: 1; min-width: 0; height: 3rem; resize: none; border: 0; background: none; padding: .75rem .7rem; color: var(--ink); caret-color: var(--ink); outline: none; }
+textarea { flex: 1; min-width: 0; height: 3rem; resize: none; border: 0; background: none; padding: .75rem .7rem; color: var(--ink); caret-color: var(--ink); scrollbar-width: none; }
+textarea:focus-visible { outline: none; }
 form:focus-within { outline: 3px solid var(--ink); outline-offset: 2px; }
 textarea::placeholder { color: var(--soft); opacity: 1; }
 form button { border: 0; border-radius: .45rem; background: var(--ink); color: #fff; font-weight: 700; padding: 0 1.3rem; min-height: 3rem; }
@@ -91,7 +92,7 @@ footer p { max-width: 60rem; }
 <div class="wrap">
   <header>
     <h1>Ask the company files. See the sentence that proves it.</h1>
-    <p>This assistant answers staff questions from <span id="company">the company</span>'s own documents. Every answer shows where it came from. If the documents do not say, it tells you so.</p>
+    <p>This assistant answers staff questions using the documents of <span id="company">one company</span>. Every answer shows where it came from. If the documents do not say, it tells you so.</p>
   </header>
   <main>
     <section class="chat" aria-labelledby="chat-title">
