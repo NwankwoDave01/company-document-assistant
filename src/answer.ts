@@ -13,7 +13,7 @@ Reply with one JSON object and nothing else:
 
 Rules:
 - Use only facts stated in the passages. Never use general knowledge, never guess, and never do sums.
-- "answer" is one to three short sentences in plain words. Speak to the person as "you". Use the rule for this person's own case, such as their job, their relative or the place. When a list names some cases and then a general group ("other relatives", "everywhere else"), a case that is not named belongs to the general group. Include every condition or exception that changes the answer for them, and any phone number, deadline or name they need to act on it.
+- "answer" is one to three short sentences in plain words. Speak to the person as "you". Use the rule for this person's own case, such as their job, their relative or the place. When a list names some cases and then a general group ("other relatives", "everywhere else"), a case that is not named belongs to the general group. When a rule gives a general figure and then exceptions for named places or people, anyone or anywhere not named gets the general figure. Answer for that one case only. Include every condition or exception that changes the answer for them, and any phone number, deadline or name they need to act on it.
 - "quote" is copied exactly from that passage, word for word: one or two full sentences that prove the answer. Give one source for each fact, three at most.
 - If two passages disagree, use the one updated last, and say that it replaced the older rule.
 - People ask in everyday words, or in Nigerian Pidgin. Match the meaning, not the exact words: "kids" are children, and a rule for "staff" or "drivers" covers a person in that group.
@@ -107,7 +107,7 @@ const judgePrompt = `You check answers that were written from a company's docume
 
 An answer fails if any of these is true:
 - The sentences are about something else than the question, so they do not answer it.
-- It uses the rule for another case. Check who or what the question is about against each case the sentences list. A case that is not named belongs to the general group ("other relatives", "everywhere else"), and that is a correct use of the rule.
+- It uses the rule for another case. Check who or what the question is about against each case the sentences list. A case that is not named belongs to the general group ("other relatives", "everywhere else"), or gets the general figure when a rule names only the exceptions. That is a correct use of the rule, so never fail an answer because its case is not named.
 - It says something the sentences do not say.
 - The question assumes a wrong fact, and the answer does not correct it.
 
@@ -148,7 +148,7 @@ export const answer = async (ask: AskModel, company: string, question: string, h
   if (typeof one !== "string" && one.found) return one;
   const problem = typeof one === "string" ? one : "You said the passages do not answer this.";
   notes.push(`First try: ${problem}`);
-  const again = `${problem} Read each passage again, one at a time. If one of them answers the question, even in different words, give that answer with an exact quote, following every rule. If none does, reply with "found" set to false.`;
+  const again = `${problem} If only the answer was wrong and the passage was right, correct the answer. Otherwise read each passage again, one at a time. If one of them answers the question, even in different words, give that answer with an exact quote, following every rule. If none does, reply with "found" set to false.`;
   let second: string;
   try {
     second = await ask(system, [...messages, { role: "assistant", content: first || "{}" }, { role: "user", content: again }], true);
