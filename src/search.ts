@@ -51,10 +51,10 @@ const closeness = (a: ArrayLike<number>, b: ArrayLike<number>) => {
 export type Vectors = { question: ArrayLike<number>; passages: ArrayLike<number>[] };
 
 /** The best passages for a question. Joins the word search and the meaning search by rank; without vectors it uses words alone. */
-export const search = (question: string, vectors: Vectors | null, limit = 7): Passage[] => {
-  const lists = [byWords(question).map((r) => r.id)];
-  if (vectors) lists.push(vectors.passages.map((v, id) => ({ id, score: closeness(vectors.question, v) })).sort((a, b) => b.score - a.score).slice(0, 20).map((r) => r.id));
+export const search = (question: string, vectors: Vectors | null, limit = 8): Passage[] => {
+  const lists = [{ ids: byWords(question).map((r) => r.id), weight: 1 }];
+  if (vectors) lists.push({ weight: 1.5, ids: vectors.passages.map((v, id) => ({ id, score: closeness(vectors.question, v) })).sort((a, b) => b.score - a.score).slice(0, 20).map((r) => r.id) });
   const total = new Map<number, number>();
-  for (const list of lists) list.forEach((id, rank) => total.set(id, (total.get(id) ?? 0) + 1 / (rank + 8)));
+  for (const { ids, weight } of lists) ids.forEach((id, rank) => total.set(id, (total.get(id) ?? 0) + weight / (rank + 8)));
   return [...total].sort((a, b) => b[1] - a[1]).slice(0, limit).map(([id]) => passages[id]!);
 };

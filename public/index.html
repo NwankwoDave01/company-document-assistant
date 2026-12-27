@@ -175,6 +175,7 @@ const ask = async (question) => {
     const r = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(r.error || "Something went wrong. Please try again.");
     wait.remove();
+    if (new URLSearchParams(location.search).has("why") && r.notes?.length) say("a quiet", "Checks: " + r.notes.join(" / "));
     if (r.found) {
       const m = say("a", r.text), ul = sources(r.sources); m.append(ul); down(m);
       history = [...history, { question, answer: r.text }].slice(-2);

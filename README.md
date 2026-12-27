@@ -5,7 +5,7 @@ Answers staff questions from a company's own documents, and shows the exact sent
 ## How it works
 
 1. `scripts/build-docs.mjs` splits every document into sections.
-2. A question is searched two ways: by words (BM25) and by meaning (bge-m3 embeddings). The two lists are joined by rank, and the best seven sections go to the AI.
+2. A question is searched two ways: by words (BM25) and by meaning (bge-m3 embeddings). The two lists are joined by rank, and the best eight sections go to the AI.
 3. The AI must answer with a quote from a section.
 4. The code checks the reply before anyone sees it. The page then opens the document and highlights the quoted sentence.
 

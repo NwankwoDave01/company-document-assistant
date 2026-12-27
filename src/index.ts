@@ -44,10 +44,11 @@ const ask = async (request: Request, env: Env) => {
   const over = await store.take(day, [[visitor, Number(env.QUESTIONS_PER_VISITOR) || 20], ["all", Number(env.ANSWERS_PER_DAY) || 150]]);
   if (over) return json({ error: `${over === "all" ? "The demo has" : "You have"} reached today's limit for free questions. It opens again at 1am Lagos time.` }, 429);
 
-  const { result, found } = await answerTo(env, question, history);
-  if (result.found) return json(result);
+  const notes: string[] = [];
+  const { result, found } = await answerTo(env, question, history, notes);
+  if (result.found) return json({ ...result, notes });
   await store.addGap(question);
-  return json({ ...result, closest: found.slice(0, 3).map((p) => ({ doc: p.doc, title: p.title, section: p.section, heading: p.heading })) });
+  return json({ ...result, notes, closest: found.slice(0, 3).map((p) => ({ doc: p.doc, title: p.title, section: p.section, heading: p.heading })) });
 };
 
 const same = async (a: string, b: string) => {

@@ -19,6 +19,6 @@
     "SEARCH_MODEL": "@cf/baai/bge-m3",
     // Limits that keep the demo inside the free daily AI allowance.
     "ANSWERS_PER_DAY": "150",
-    "QUESTIONS_PER_VISITOR": "20"
+    "QUESTIONS_PER_VISITOR": "40"
   }
 }
